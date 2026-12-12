@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Game Kuis Pembagian Porogapit Interaktif</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background: linear-gradient(135deg, #f0fdf4 0%, #eff6ff 55%, #fefce8 100%);
+        }
+
+        /* Kartu permainan hijau lembut bergaya latihan interaktif */
+        .game-card-surface {
+            background: linear-gradient(180deg, #dcfce7 0%, #bbf7d0 100%);
+            border: 2px solid #86efac;
+            box-shadow: 0 14px 32px -12px rgba(22, 163, 74, 0.25);
+        }
+
+        /* Kotak isian per digit/kolom pada porogapit (mendukung hingga 6 digit secara responsif) */
+        .p-box {
+            width: 2.15rem;
+            height: 2.4rem;
+            border-radius: 0.65rem;
+            border: 2px solid #cbd5e1;
+            background-color: #ffffff;
+            text-align: center;
+            font-family: "JetBrains Mono", monospace;
+            font-weight: 800;
+            font-size: 1.05rem;
+            line-height: 1;
+            color: #0f172a;
+            outline: none;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
+        }
+
+        @media (min-width: 640px) {
+            .p-box {
+                width: 2.55rem;
+                height: 2.75rem;
+                font-size: 1.2rem;
+            }
+        }
+
+        .p-box:focus {
+            border-color: #16a34a;
+            box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25);
+            transform: translateY(-1px);
+        }
+
+        .p-box.box-correct {
+            border-color: #16a34a;
+            background-color: #ecfdf5;
+            color: #15803d;
+        }
+
+        .p-box.box-wrong {
+            border-color: #ef4444;
+            background-color: #fef2f2;
+            color: #b91c1c;
+            animation: shakeBox 0.28s ease-in-out;
+        }
+
+        .p-box:disabled {
+            opacity: 0.95;
+            cursor: default;
+        }
+
+        .p-cell {
+            width: 2.15rem;
+            height: 2.4rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        @media (min-width: 640px) {
+            .p-cell {
+                width: 2.55rem;
+                height: 2.75rem;
+            }
+        }
+
+        /* Garis atap dan garis pengurangan porogapit */
+        .porogapit-roof {
+            border-top: 3px solid #1e293b;
+            border-left: 3px solid #1e293b;
+            border-top-left-radius: 10px;
+        }
+
+        .porogapit-minus-line {
+            border-bottom: 2.5px solid #334155;
+        }
+
+        @keyframes shakeBox {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-4px); }
+            75% { transform: translateX(4px); }
+        }
+    </style>
+</head>
+<body class="text-slate-800 font-sans antialiased min-h-screen py-5 px-3 sm:px-6">
+
+    <main class="max-w-5xl mx-auto space-y-5">
+
+        <!-- Panel Kontrol Atas: Judul, Pilihan Mode (Tanpa 0 / Dengan 0 / Mix), Tipe Digit (By 1 & By 2), Jumlah Soal & Skor -->
+        <header class="bg-white rounded-3xl shadow-xs border border-slate-200/90 p-4 sm:p-6 space-y-4">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white font-mono font-extrabold text-xl flex items-center justify-center shadow-md shadow-emerald-200 flex-shrink-0">
+                        ⟌
+                    </div>
+                    <div>
+                        <h1 class="text-lg sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+                            Kuis Pembagian Porogapit Interaktif
+                        </h1>
+                        <p class="text-xs text-slate-500">
+                            Isi tiap kotak porogapit dengan tepat — jawaban salah harus diperbaiki sebelum lanjut!
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Indikator Progres, Selesai & Runtutan Benar -->
+                <div class="flex flex-wrap items-center gap-2 text-xs font-extrabold">
+                    <span id="badge-progress" class="px-3 py-1.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                        Soal 1 / 10
+                    </span>
+                    <span id="badge-solved" class="px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+                        ✓ Selesai: 0
+                    </span>
+                    <span id="badge-streak" class="px-3 py-1.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+                        🔥 Runtutan: 0
+                    </span>
+                </div>
+            </div>
+
+            <!-- Baris Pengaturan: Mode Hasil (Tanpa 0 / Dengan 0 / Mix), Tipe Digit (By 1 & By 2), Jumlah Soal & Acak -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 pt-3 border-t border-slate-100 items-center">
+                <!-- Pilihan Mode Hasil -->
+                <div class="lg:col-span-4">
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                        Mode Hasil Bagi
+                    </label>
+                    <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl">
+                        <button type="button" onclick="selectMode('no-zero')" id="mode-btn-no-zero"
+                            class="mode-btn py-2 px-1.5 rounded-xl text-[11px] font-extrabold transition text-slate-600 hover:text-slate-900">
+                            Tanpa 0
+                        </button>
+                        <button type="button" onclick="selectMode('with-zero')" id="mode-btn-with-zero"
+                            class="mode-btn py-2 px-1.5 rounded-xl text-[11px] font-extrabold transition text-slate-600 hover:text-slate-900">
+                            Dengan 0
+                        </button>
+                        <button type="button" onclick="selectMode('mix')" id="mode-btn-mix"
+                            class="mode-btn py-2 px-1.5 rounded-xl text-[11px] font-extrabold transition bg-white text-emerald-700 shadow-2xs">
+                            Mix
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Pilihan Tipe Digit (By 1 & By 2, 2 digit s.d. 6 digit) -->
+                <div class="lg:col-span-4">
+                    <label for="select-digit-type" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                        Tipe Digit Pembagian
+                    </label>
+                    <select id="select-digit-type" onchange="startNewGame()"
+                        class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-white font-bold text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-emerald-500 transition">
+                        <optgroup label="By 1">
+                            <option value="2x1">2 digit by 1 digit</option>
+                            <option value="3x1" selected>3 digit by 1 digit</option>
+                            <option value="4x1">4 digit by 1 digit</option>
+                            <option value="5x1">5 digit by 1 digit</option>
+                            <option value="6x1">6 digit by 1 digit</option>
+                        </optgroup>
+                        <optgroup label="By 2">
+                            <option value="2x2">2 digit by 2 digit</option>
+                            <option value="3x2">3 digit by 2 digit</option>
+                            <option value="4x2">4 digit by 2 digit</option>
+                            <option value="5x2">5 digit by 2 digit</option>
+                            <option value="6x2">6 digit by 2 digit</option>
+                        </optgroup>
+                    </select>
+                </div>
+
+                <!-- Pilihan Jumlah Soal -->
+                <div class="lg:col-span-2">
+                    <label for="select-count" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                        Jumlah Soal
+                    </label>
+                    <select id="select-count" onchange="startNewGame()"
+                        class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-white font-bold text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-emerald-500 transition">
+                        <option value="5">5 Soal</option>
+                        <option value="10" selected>10 Soal</option>
+                        <option value="15">15 Soal</option>
+                        <option value="20">20 Soal</option>
+                    </select>
+                </div>
+
+                <!-- Tombol Acak Soal Baru -->
+                <div class="lg:col-span-2 self-end">
+                    <button type="button" onclick="startNewGame()"
+                        class="w-full py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs sm:text-sm transition shadow-xs flex items-center justify-center gap-1.5">
+                        <span>🎲</span> Acak Soal
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Area Utama Game -->
+        <section id="game-stage" class="space-y-4">
+            <!-- Dirender dinamis oleh JavaScript -->
+        </section>
+
+    </main>
+
+    <script>
+        /**
+         * Konfigurasi rentang digit untuk pembagi (divisor) dan bilangan yang dibagi (dividend).
+         * Format key: "{dividendDigits}x{divisorDigits}"
+         */
+        const DIGIT_CONFIG = {
+            '2x1': { divMin: 2, divMax: 9,   qMin: 10,     qMax: 49,     label: '2 digit by 1 digit' },
+            '3x1': { divMin: 2, divMax: 9,   qMin: 100,    qMax: 999,    label: '3 digit by 1 digit' },
+            '4x1': { divMin: 2, divMax: 9,   qMin: 1000,   qMax: 9999,   label: '4 digit by 1 digit' },
+            '5x1': { divMin: 2, divMax: 9,   qMin: 10000,  qMax: 99999,  label: '5 digit by 1 digit' },
+            '6x1': { divMin: 2, divMax: 9,   qMin: 100000, qMax: 499999, label: '6 digit by 1 digit' },
+            '2x2': { divMin: 11, divMax: 25, qMin: 2,      qMax: 8,      label: '2 digit by 2 digit' },
+            '3x2': { divMin: 11, divMax: 45, qMin: 10,     qMax: 24,     label: '3 digit by 2 digit' },
+            '4x2': { divMin: 12, divMax: 65, qMin: 100,    qMax: 150,    label: '4 digit by 2 digit' },
+            '5x2': { divMin: 12, divMax: 85, qMin: 1000,   qMax: 1150,   label: '5 digit by 2 digit' },
+            '6x2': { divMin: 15, divMax: 95, qMin: 10000,  qMax: 10500,  label: '6 digit by 2 digit' }
+        };
+
+        /**
+         * State utama permainan kuis porogapit.
+         */
+        let gameState = {
+            mode: 'mix',
+            digitType: '3x1',
+            count: 10,
+            questions: [],
+            currentIdx: 0,
+            currentSolved: false,
+            solvedCount: 0,
+            streak: 0
+        };
+
+        function randInt(min, max) {
+            return Math.floor(Math.random() * (max - min + 1)) + min;
+        }
+
+        /**
+         * Memeriksa apakah hasil bagi `q` memiliki digit '0' (di tengah maupun di akhir).
+         */
+        function quotientHasZero(q) {
+            return String(q).includes('0');
+        }
+
+        /**
+         * Memastikan panjang digit `dividend` sesuai dengan target `targetDivDigits`.
+         */
+        function hasExactDividendDigits(dividend, targetDivDigits) {
+            return String(dividend).length === targetDivDigits;
+        }
+
+        /**
+         * Menyusun struktur kotak-kotak isian porogapit secara otomatis berdasarkan
+         * `dividend` (bilangan yang dibagi) dan `divisor` (pembagi).
+         * Mengembalikan daftar kotak input terurut dari atas ke bawah, kiri ke kanan.
+         */
+        function buildPorogapitBoxes(dividend, divisor) {
+            const digits = String(dividend).split('').map(Number);
+            const n = digits.length;
+            const boxes = [];
+            let boxCounter = 0;
+
+            const makeBox = (col, rowGroup, kind, expectedChar, label) => {
+                boxCounter += 1;
+                return {
+                    id: `pbox-${boxCounter}`,
+                    col,
+                    rowGroup,
+                    kind,
+                    expected: String(expectedChar),
+                    label
+                };
+            };
+
+            // 1. Kotak hasil bagi di atas atap (rata kanan di atas digit terakhir bilangan yang dibagi)
+            const qStr = String(Math.floor(dividend / divisor));
+            const qStartCol = n - qStr.length;
+            for (let i = 0; i < qStr.length; i++) {
+                const col = qStartCol + i;
+                boxes.push(makeBox(col, 'quotient', 'q', qStr[i], `Hasil bagi kolom ke-${col + 1}`));
+            }
+
+            // 2. Langkah-langkah perkalian & pengurangan di bawah atap
+            let currentVal = 0;
+            let started = false;
+            let stepNum = 0;
+
+            for (let i = 0; i < n; i++) {
+                const d = digits[i];
+
+                if (!started) {
+                    currentVal = currentVal * 10 + d;
+                    if (currentVal < divisor && i < n - 1) {
+                        continue;
+                    }
+                    started = true;
+                } else {
+                    currentVal = currentVal * 10 + d;
+                }
+
+                const qDigit = Math.floor(currentVal / divisor);
+                const product = qDigit * divisor;
+                const remainder = currentVal - product;
+
+                // Jika hasil bagi digit ini 0 dan masih ada digit yang belum turun,
+                // cukup turunkan digit berikutnya agar papan tetap ringkas dan jelas.
+                if (qDigit === 0 && i < n - 1) {
+                    continue;
+                }
+
+                stepNum += 1;
+                const prodStr = String(product);
+                const prodStartCol = i - prodStr.length + 1;
+
+                // Kotak baris hasil kali (qDigit * divisor), rata kanan di kolom i
+                const prodRowGroup = `step-${stepNum}-prod`;
+                for (let p = 0; p < prodStr.length; p++) {
+                    const col = prodStartCol + p;
+                    if (col >= 0) {
+                        boxes.push(makeBox(col, prodRowGroup, 'prod', prodStr[p], `Hasil kali langkah ${stepNum}`));
+                    }
+                }
+
+                // Kotak baris sisa setelah pengurangan, diletakkan di kolom i
+                const remRowGroup = `step-${stepNum}-rem`;
+                const remStr = String(remainder);
+                if (i === n - 1) {
+                    // Pada langkah terakhir, tulis seluruh digit sisa rata kanan di kolom i
+                    const remStartCol = i - remStr.length + 1;
+                    for (let r = 0; r < remStr.length; r++) {
+                        const col = remStartCol + r;
+                        if (col >= 0) {
+                            boxes.push(makeBox(col, remRowGroup, 'rem', remStr[r], `Sisa akhir langkah ${stepNum}`));
+                        }
+                    }
+                } else {
+                    // Pada langkah tengah, sisa diletakkan di kolom i (angka satuan dari sisa)
+                    const lastRemDigit = remStr[remStr.length - 1];
+                    boxes.push(makeBox(i, remRowGroup, 'rem', lastRemDigit, `Sisa langkah ${stepNum}`));
+                }
+
+                currentVal = remainder;
+            }
+
+            return {
+                dividend,
+                divisor,
+                quotient: Math.floor(dividend / divisor),
+                digits,
+                boxes
+            };
+        }
+
+        /**
+         * Membuat satu soal acak sesuai `mode` ('no-zero', 'with-zero', 'mix') dan `digitType`.
+         */
+        function generateSingleQuestion(mode, digitType) {
+            const cfg = DIGIT_CONFIG[digitType] || DIGIT_CONFIG['3x1'];
+            const targetDivDigits = parseInt(digitType.split('x')[0], 10);
+
+            let effectiveMode = mode;
+            if (mode === 'mix') {
+                effectiveMode = Math.random() < 0.5 ? 'no-zero' : 'with-zero';
+            }
+
+            for (let attempt = 0; attempt < 500; attempt++) {
+                const divisor = randInt(cfg.divMin, cfg.divMax);
+                const quotient = randInt(cfg.qMin, cfg.qMax);
+                const dividend = quotient * divisor;
+
+                if (!hasExactDividendDigits(dividend, targetDivDigits)) continue;
+
+                const hasZero = quotientHasZero(quotient);
+                if (effectiveMode === 'no-zero' && hasZero) continue;
+                if (effectiveMode === 'with-zero' && !hasZero) continue;
+
+                const built = buildPorogapitBoxes(dividend, divisor);
+                if (built.boxes.length >= 3 && built.boxes.length <= 24) {
+                    return {
+                        ...built,
+                        modeLabel: hasZero ? 'Dengan Angka 0' : 'Tanpa Angka 0',
+                        digitLabel: cfg.label
+                    };
+                }
+            }
+
+            // Fallback aman jika kombinasi rentang sangat ketat
+            const fallbackDivisor = cfg.divMin;
+            let fallbackQuotient = cfg.qMin;
+            while (!hasExactDividendDigits(fallbackQuotient * fallbackDivisor, targetDivDigits)) {
+                fallbackQuotient += 1;
+            }
+            const fallbackDividend = fallbackQuotient * fallbackDivisor;
+            const built = buildPorogapitBoxes(fallbackDividend, fallbackDivisor);
+            return {
+                ...built,
+                modeLabel: quotientHasZero(fallbackQuotient) ? 'Dengan Angka 0' : 'Tanpa Angka 0',
+                digitLabel: cfg.label
+            };
+        }
+
+        /**
+         * Membuat kumpulan soal acak tanpa duplikasi pasangan (dividend, divisor).
+         */
+        function generateQuestionSet(mode, count, digitType) {
+            const set = [];
+            const seen = new Set();
+            let guard = 0;
+
+            while (set.length < count && guard < 1500) {
+                guard += 1;
+                const q = generateSingleQuestion(mode, digitType);
+                const key = `${q.dividend}/${q.divisor}`;
+                if (!seen.has(key)) {
+                    seen.add(key);
+                    set.push(q);
+                }
+            }
+
+            while (set.length < count) {
+                set.push(generateSingleQuestion(mode, digitType));
+            }
+
+            return set;
+        }
+
+        function updateHeaderBadges() {
+            const total = gameState.questions.length;
+            document.getElementById('badge-progress').textContent = `Soal ${gameState.currentIdx + 1} / ${total}`;
+            document.getElementById('badge-solved').textContent = `✓ Selesai: ${gameState.solvedCount}`;
+            document.getElementById('badge-streak').textContent = `🔥 Runtutan: ${gameState.streak}`;
+        }
+
+        /**
+         * Merender layar permainan untuk soal aktif saat ini.
+         */
+        function renderGameScreen() {
+            updateHeaderBadges();
+            const q = gameState.questions[gameState.currentIdx];
+            const n = q.digits.length;
+            const stage = document.getElementById('game-stage');
+
+            const boxMap = new Map();
+            q.boxes.forEach((b) => {
+                boxMap.set(`${b.rowGroup}:${b.col}`, b);
+            });
+
+            // 1. Baris kotak hasil bagi di atas atap
+            let quotientRowHTML = '';
+            for (let col = 0; col < n; col++) {
+                const b = boxMap.get(`quotient:${col}`);
+                if (b) {
+                    quotientRowHTML += `<input type="text" inputmode="numeric" maxlength="1" id="${b.id}" data-expected="${b.expected}" aria-label="${b.label}" class="p-box" oninput="handleBoxInput(this)" onkeydown="handleBoxKeyDown(event, this)" />`;
+                } else {
+                    quotientRowHTML += `<span class="p-cell"></span>`;
+                }
+            }
+
+            // 2. Baris bilangan yang dibagi di dalam kurung atap porogapit
+            const dividendCellsHTML = q.digits
+                .map((d) => `<span class="p-cell text-slate-900 font-extrabold">${d}</span>`)
+                .join('');
+
+            // 3. Kelompok baris langkah di bawah atap
+            const rowGroups = [];
+            const seenGroups = new Set();
+            q.boxes.forEach((b) => {
+                if (b.rowGroup !== 'quotient' && !seenGroups.has(b.rowGroup)) {
+                    seenGroups.add(b.rowGroup);
+                    rowGroups.push(b.rowGroup);
+                }
+            });
+
+            let stepRowsHTML = '';
+            rowGroups.forEach((grp) => {
+                const isProd = grp.endsWith('-prod');
+                let cellsInRow = '';
+                for (let col = 0; col < n; col++) {
+                    const b = boxMap.get(`${grp}:${col}`);
+                    if (b) {
+                        cellsInRow += `<input type="text" inputmode="numeric" maxlength="1" id="${b.id}" data-expected="${b.expected}" aria-label="${b.label}" class="p-box" oninput="handleBoxInput(this)" onkeydown="handleBoxKeyDown(event, this)" />`;
+                    } else {
+                        cellsInRow += `<span class="p-cell"></span>`;
+                    }
+                }
+
+                if (isProd) {
+                    stepRowsHTML += `
+                        <div class="flex items-center porogapit-minus-line pb-1.5 pt-1">
+                            <div class="flex items-center gap-1 sm:gap-1.5">${cellsInRow}</div>
+                            <span class="ml-2 text-slate-500 font-extrabold text-lg select-none">−</span>
+                        </div>
+                    `;
+                } else {
+                    stepRowsHTML += `
+                        <div class="flex items-center pt-1.5 pb-1">
+                            <div class="flex items-center gap-1 sm:gap-1.5">${cellsInRow}</div>
+                        </div>
+                    `;
+                }
+            });
+
+            stage.innerHTML = `
+                <div class="game-card-surface rounded-3xl p-5 sm:p-8">
+                    <!-- Info Soal & Label Mode / Digit -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="px-3.5 py-1 rounded-full bg-white/90 text-emerald-800 font-extrabold text-xs border border-emerald-200">
+                                ${q.modeLabel}
+                            </span>
+                            <span class="px-3.5 py-1 rounded-full bg-white/80 text-slate-700 font-bold text-xs border border-emerald-200/80">
+                                ${q.digitLabel}
+                            </span>
+                            <span class="px-3.5 py-1 rounded-full bg-white/80 text-slate-700 font-mono font-bold text-xs border border-emerald-200/80">
+                                ${q.dividend} ÷ ${q.divisor}
+                            </span>
+                        </div>
+                        <span class="text-xs font-bold text-emerald-900/80">
+                            Isi setiap kotak (1 angka per kotak)
+                        </span>
+                    </div>
+
+                    <!-- Kanvas Porogapit dengan Kotak-Kotak Isian -->
+                    <div class="flex justify-center overflow-x-auto py-2">
+                        <div class="inline-flex flex-col font-mono text-xl sm:text-2xl font-extrabold">
+                            <!-- Baris Hasil Bagi (Atas Atap) -->
+                            <div class="flex items-center mb-1.5">
+                                <div class="pr-3 text-transparent select-none">${q.divisor}</div>
+                                <div class="pl-2 flex items-center gap-1 sm:gap-1.5">${quotientRowHTML}</div>
+                            </div>
+
+                            <!-- Baris Pembagi & Bilangan yang Dibagi -->
+                            <div class="flex items-center">
+                                <div class="pr-3 text-slate-900 font-extrabold">${q.divisor}</div>
+                                <div class="porogapit-roof pl-2 pt-1 flex items-center gap-1 sm:gap-1.5">${dividendCellsHTML}</div>
+                            </div>
+
+                            <!-- Baris Kotak Langkah Perkalian & Pengurangan -->
+                            <div class="flex items-start mt-1">
+                                <div class="pr-3 text-transparent select-none">${q.divisor}</div>
+                                <div class="pl-2 border-l-[3px] border-transparent flex flex-col">
+                                    ${stepRowsHTML}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Pesan Umpan Balik Validasi -->
+                    <div id="game-feedback" class="hidden mt-6 p-4 rounded-2xl text-sm font-bold text-center"></div>
+
+                    <!-- Tombol Aksi: Periksa & Lanjut (Lanjut terkunci jika masih ada kotak yang salah) -->
+                    <div class="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
+                        <button type="button" id="btn-check-boxes" onclick="checkAllBoxes()"
+                            class="w-full sm:w-auto px-7 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-extrabold text-sm shadow-md shadow-emerald-600/25 transition">
+                            ✓ Periksa Jawaban
+                        </button>
+
+                        <button type="button" id="btn-next-question" onclick="goNextQuestion()" disabled
+                            class="w-full sm:w-auto px-7 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm shadow-md transition disabled:opacity-35 disabled:cursor-not-allowed">
+                            ${gameState.currentIdx === gameState.questions.length - 1 ? 'Selesai Kuis →' : 'Soal Berikutnya →'}
+                        </button>
+                    </div>
+                </div>
+            `;
+
+            if (q.boxes.length > 0) {
+                const firstBox = document.getElementById(q.boxes[0].id);
+                if (firstBox) firstBox.focus();
+            }
+        }
+
+        /**
+         * Menangani ketikan di tiap kotak: hanya menerima satu digit angka (0-9) dan otomatis berpindah ke kotak berikutnya.
+         */
+        function handleBoxInput(el) {
+            const digitsOnly = el.value.replace(/[^0-9]/g, '');
+            el.value = digitsOnly.slice(-1);
+            el.classList.remove('box-wrong', 'box-correct');
+
+            if (el.value.length === 1) {
+                const q = gameState.questions[gameState.currentIdx];
+                const idx = q.boxes.findIndex((b) => b.id === el.id);
+                if (idx !== -1 && idx < q.boxes.length - 1) {
+                    const nextEl = document.getElementById(q.boxes[idx + 1].id);
+                    if (nextEl && !nextEl.disabled) {
+                        nextEl.focus();
+                    }
+                }
+            }
+        }
+
+        /**
+         * Navigasi antar kotak dengan Backspace, Enter, dan tombol panah.
+         */
+        function handleBoxKeyDown(e, el) {
+            const q = gameState.questions[gameState.currentIdx];
+            const idx = q.boxes.findIndex((b) => b.id === el.id);
+
+            if (e.key === 'Backspace' && el.value === '' && idx > 0) {
+                const prevEl = document.getElementById(q.boxes[idx - 1].id);
+                if (prevEl && !prevEl.disabled) {
+                    prevEl.focus();
+                }
+            } else if (e.key === 'ArrowRight' && idx < q.boxes.length - 1) {
+                const nextEl = document.getElementById(q.boxes[idx + 1].id);
+                if (nextEl) nextEl.focus();
+            } else if (e.key === 'ArrowLeft' && idx > 0) {
+                const prevEl = document.getElementById(q.boxes[idx - 1].id);
+                if (prevEl) prevEl.focus();
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                if (gameState.currentSolved) {
+                    goNextQuestion();
+                } else {
+                    checkAllBoxes();
+                }
+            }
+        }
+
+        /**
+         * Memeriksa seluruh kotak isian pada soal aktif.
+         * Jika masih ada yang kosong atau salah, tombol lanjut tetap terkunci.
+         */
+        function checkAllBoxes() {
+            const q = gameState.questions[gameState.currentIdx];
+            const feedback = document.getElementById('game-feedback');
+            const nextBtn = document.getElementById('btn-next-question');
+            const checkBtn = document.getElementById('btn-check-boxes');
+
+            let allFilled = true;
+            let allCorrect = true;
+            let firstWrongEl = null;
+
+            q.boxes.forEach((b) => {
+                const el = document.getElementById(b.id);
+                const val = el.value.trim();
+                el.classList.remove('box-correct', 'box-wrong');
+
+                if (val === '') {
+                    allFilled = false;
+                    allCorrect = false;
+                    el.classList.add('box-wrong');
+                    if (!firstWrongEl) firstWrongEl = el;
+                } else if (val === b.expected) {
+                    el.classList.add('box-correct');
+                } else {
+                    allCorrect = false;
+                    el.classList.add('box-wrong');
+                    if (!firstWrongEl) firstWrongEl = el;
+                }
+            });
+
+            feedback.classList.remove('hidden', 'bg-emerald-100', 'text-emerald-900', 'border-emerald-300', 'bg-rose-100', 'text-rose-900', 'border-rose-300');
+
+            if (!allFilled) {
+                nextBtn.disabled = true;
+                gameState.streak = 0;
+                updateHeaderBadges();
+                feedback.classList.add('bg-rose-100', 'text-rose-900', 'border', 'border-rose-300');
+                feedback.textContent = '⚠️ Masih ada kotak yang kosong! Lengkapi semua kotak dulu sebelum lanjut.';
+                if (firstWrongEl) firstWrongEl.focus();
+                return;
+            }
+
+            if (allCorrect) {
+                if (!gameState.currentSolved) {
+                    gameState.currentSolved = true;
+                    gameState.solvedCount += 1;
+                    gameState.streak += 1;
+                }
+                q.boxes.forEach((b) => {
+                    const el = document.getElementById(b.id);
+                    el.disabled = true;
+                });
+                checkBtn.disabled = true;
+                checkBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                nextBtn.disabled = false;
+                updateHeaderBadges();
+
+                feedback.classList.add('bg-emerald-100', 'text-emerald-900', 'border', 'border-emerald-300');
+                feedback.textContent = `✅ Hebat! Semua kotak benar. Hasil ${q.dividend} ÷ ${q.divisor} = ${q.quotient}. Silakan tekan tombol lanjut!`;
+                nextBtn.focus();
+            } else {
+                nextBtn.disabled = true;
+                gameState.streak = 0;
+                updateHeaderBadges();
+
+                feedback.classList.add('bg-rose-100', 'text-rose-900', 'border', 'border-rose-300');
+                feedback.textContent = '❌ Ada kotak yang masih salah (ditandai merah). Perbaiki isiannya dulu — belum bisa lanjut!';
+                if (firstWrongEl) {
+                    firstWrongEl.focus();
+                    firstWrongEl.select();
+                }
+            }
+        }
+
+        function goNextQuestion() {
+            if (!gameState.currentSolved) return;
+
+            if (gameState.currentIdx < gameState.questions.length - 1) {
+                gameState.currentIdx += 1;
+                gameState.currentSolved = false;
+                renderGameScreen();
+            } else {
+                renderFinishScreen();
+            }
+        }
+
+        function renderFinishScreen() {
+            const stage = document.getElementById('game-stage');
+            stage.innerHTML = `
+                <div class="game-card-surface rounded-3xl p-7 sm:p-10 text-center space-y-5">
+                    <div class="text-5xl">🎉</div>
+                    <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900">
+                        Semua ${gameState.questions.length} Soal Porogapit Selesai!
+                    </h2>
+                    <p class="text-sm sm:text-base text-slate-700 max-w-md mx-auto">
+                        Kamu berhasil menyelesaikan seluruh soal pembagian bersusun dengan tepat.
+                    </p>
+                    <div class="pt-2">
+                        <button type="button" onclick="startNewGame()"
+                            class="px-7 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-md transition">
+                            🎲 Main Lagi dengan Soal Acak Baru
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function selectMode(mode) {
+            gameState.mode = mode;
+            document.querySelectorAll('.mode-btn').forEach((btn) => {
+                btn.className = 'mode-btn py-2 px-1.5 rounded-xl text-[11px] font-extrabold transition text-slate-600 hover:text-slate-900';
+            });
+            const active = document.getElementById(`mode-btn-${mode}`);
+            if (active) {
+                active.className = 'mode-btn py-2 px-1.5 rounded-xl text-[11px] font-extrabold transition bg-white text-emerald-700 shadow-2xs';
+            }
+            startNewGame();
+        }
+
+        function startNewGame() {
+            const countVal = parseInt(document.getElementById('select-count').value, 10) || 10;
+            const digitTypeVal = document.getElementById('select-digit-type').value || '3x1';
+            gameState.digitType = digitTypeVal;
+            gameState.count = countVal;
+            gameState.questions = generateQuestionSet(gameState.mode, countVal, digitTypeVal);
+            gameState.currentIdx = 0;
+            gameState.currentSolved = false;
+            gameState.solvedCount = 0;
+            gameState.streak = 0;
+            renderGameScreen();
+        }
+
+        window.onload = function() {
+            startNewGame();
+        };
+    </script>
+</body>
+</html>
