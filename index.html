@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Game Kuis Pembagian Porogapit Interaktif</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background: linear-gradient(145deg, #ecfdf5 0%, #eff6ff 55%, #f5f3ff 100%);
+        }
+
+        /* Kartu permainan bernuansa hijau lembut seperti referensi game latihan */
+        .game-card-surface {
+            background: linear-gradient(180deg, #f0fdf4 0%, #dcfce7 100%);
+            border: 2px solid #bbf7d0;
+            box-shadow: 0 12px 28px -10px rgba(22, 101, 52, 0.16);
+        }
+
+        /* Kotak isian digit porogapit */
+        .slot-box {
+            width: 2.35rem;
+            height: 2.65rem;
+            border-radius: 0.7rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 800;
+            font-size: 1.15rem;
+            text-align: center;
+            transition: all 0.15s ease;
+        }
+        @media (min-width: 640px) {
+            .slot-box {
+                width: 2.75rem;
+                height: 3rem;
+                font-size: 1.3rem;
+            }
+        }
+
+        .slot-input {
+            background: #ffffff;
+            border: 2px solid #86efac;
+            color: #0f172a;
+            box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.04);
+        }
+        .slot-input:focus {
+            outline: none;
+            border-color: #16a34a;
+            box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.25);
+            transform: translateY(-1px);
+        }
+        .slot-correct {
+            background: #dcfce7 !important;
+            border-color: #16a34a !important;
+            color: #14532d !important;
+        }
+        .slot-wrong {
+            background: #fee2e2 !important;
+            border-color: #ef4444 !important;
+            color: #7f1d1d !important;
+            animation: shakeX 0.3s ease-in-out;
+        }
+
+        /* Garis porogapit klasik Indonesia */
+        .poro-bracket {
+            border-top: 3.5px solid #1e293b;
+            border-left: 3.5px solid #1e293b;
+            border-top-left-radius: 12px;
+        }
+        .poro-minus-line {
+            border-bottom: 2.5px solid #334155;
+        }
+
+        /* Tombol game 3D bubbly */
+        .btn-3d-green {
+            background: linear-gradient(180deg, #22c55e 0%, #16a34a 100%);
+            box-shadow: 0 4px 0 #15803d;
+        }
+        .btn-3d-green:hover:not(:disabled) {
+            filter: brightness(1.04);
+            transform: translateY(-1px);
+            box-shadow: 0 5px 0 #15803d;
+        }
+        .btn-3d-green:active:not(:disabled) {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #15803d;
+        }
+
+        .btn-3d-indigo {
+            background: linear-gradient(180deg, #6366f1 0%, #4f46e5 100%);
+            box-shadow: 0 4px 0 #3730a3;
+        }
+        .btn-3d-indigo:hover:not(:disabled) {
+            filter: brightness(1.04);
+            transform: translateY(-1px);
+            box-shadow: 0 5px 0 #3730a3;
+        }
+        .btn-3d-indigo:active:not(:disabled) {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #3730a3;
+        }
+
+        @keyframes shakeX {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            50% { transform: translateX(5px); }
+            75% { transform: translateX(-4px); }
+        }
+    </style>
+</head>
+<body class="text-slate-800 font-sans antialiased min-h-screen py-5 px-4 sm:px-6 flex flex-col">
+
+    <main class="max-w-4xl w-full mx-auto space-y-5 flex-1">
+
+        <!-- ========================================================= -->
+        <!-- PANEL PENGATURAN GAME (MODE 0 / TANPA 0 / MIX & JUMLAH)  -->
+        <!-- ========================================================= -->
+        <section class="bg-white/95 backdrop-blur-xs rounded-3xl shadow-sm border border-slate-200/80 p-4 sm:p-6">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-2xl btn-3d-green text-white font-mono font-extrabold text-xl flex items-center justify-center flex-shrink-0">
+                        ⟌
+                    </div>
+                    <div>
+                        <h1 class="text-lg sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+                            Game Kuis Porogapit
+                        </h1>
+                        <p class="text-xs sm:text-sm text-slate-500">
+                            Isi setiap kotak porogapit dengan tepat — perbaiki jika masih salah sebelum lanjut!
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Statistik Skor & Streak -->
+                <div class="flex items-center gap-2.5 self-start md:self-auto">
+                    <div class="px-3.5 py-2 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-extrabold text-emerald-800">
+                        Soal: <span id="hud-progress">1 / 10</span>
+                    </div>
+                    <div class="px-3.5 py-2 rounded-2xl bg-amber-50 border border-amber-200 text-xs font-extrabold text-amber-800">
+                        🔥 Streak: <span id="hud-streak">0</span>
+                    </div>
+                    <div class="px-3.5 py-2 rounded-2xl bg-indigo-50 border border-indigo-200 text-xs font-extrabold text-indigo-800">
+                        ✓ Selesai: <span id="hud-solved">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Kontrol Pilihan Mode Hasil (Tanpa 0 / Dengan 0 / Mix) & Jumlah Soal -->
+            <div class="pt-4 grid grid-cols-1 sm:grid-cols-12 gap-4 items-end">
+                
+                <!-- Pilihan Jenis Hasil -->
+                <div class="sm:col-span-6">
+                    <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-2">
+                        Jenis Hasil Bagi (Random)
+                    </label>
+                    <div class="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-2xl">
+                        <button type="button" onclick="selectMode('no-zero')" id="mode-btn-no-zero"
+                            class="mode-btn py-2 px-2 rounded-xl text-xs font-extrabold transition bg-white text-emerald-700 shadow-2xs">
+                            Tanpa 0
+                        </button>
+                        <button type="button" onclick="selectMode('with-zero')" id="mode-btn-with-zero"
+                            class="mode-btn py-2 px-2 rounded-xl text-xs font-extrabold transition text-slate-600 hover:text-slate-900">
+                            Dengan 0
+                        </button>
+                        <button type="button" onclick="selectMode('mix')" id="mode-btn-mix"
+                            class="mode-btn py-2 px-2 rounded-xl text-xs font-extrabold transition text-slate-600 hover:text-slate-900">
+                            Mix (Campur)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Pilihan Jumlah Soal -->
+                <div class="sm:col-span-3">
+                    <label for="select-count" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-2">
+                        Jumlah Soal
+                    </label>
+                    <select id="select-count" onchange="startNewGame()"
+                        class="w-full py-2.5 px-3 rounded-2xl border border-slate-200 bg-slate-50 font-bold text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-emerald-500">
+                        <option value="5">5 Soal</option>
+                        <option value="10" selected>10 Soal</option>
+                        <option value="15">15 Soal</option>
+                        <option value="20">20 Soal</option>
+                    </select>
+                </div>
+
+                <!-- Tombol Acak Ulang Soal -->
+                <div class="sm:col-span-3">
+                    <button type="button" onclick="startNewGame()"
+                        class="w-full py-2.5 px-4 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs sm:text-sm transition flex items-center justify-center gap-1.5">
+                        <span>🎲</span> Acak Soal Baru
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- KARTU UTAMA GAME POROGAPIT                                 -->
+        <!-- ========================================================= -->
+        <section id="active-game-card" class="game-card-surface rounded-3xl p-5 sm:p-8">
+            
+            <!-- Baris Info Soal Aktif -->
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-6">
+                <div class="flex items-center gap-2">
+                    <span id="q-badge" class="px-3.5 py-1 rounded-full bg-white text-emerald-800 border border-emerald-300 font-extrabold text-xs shadow-2xs">
+                        Soal #1
+                    </span>
+                    <span id="q-zero-tag" class="px-3.5 py-1 rounded-full bg-emerald-600 text-white font-bold text-xs">
+                        Tanpa Angka 0
+                    </span>
+                </div>
+                <span id="q-expression" class="font-mono font-extrabold text-slate-800 text-sm sm:text-base bg-white/80 px-3.5 py-1 rounded-xl border border-emerald-200">
+                    ... ÷ ...
+                </span>
+            </div>
+
+            <!-- Papan Porogapit Interaktif dengan Kotak-Kotak Isian -->
+            <div class="bg-white/90 rounded-3xl border border-emerald-200/90 p-5 sm:p-8 flex flex-col items-center justify-center overflow-x-auto min-h-[330px]">
+                <div id="porogapit-slots-container" class="select-none">
+                    <!-- Dirender oleh JavaScript -->
+                </div>
+            </div>
+
+            <!-- Panduan Singkat Pengisian Kotak -->
+            <div class="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-950/80 px-1">
+                <span>💡 <strong>Cara main:</strong> Isi kotak hasil di atas atap dan kotak langkah porogapit di bawah, lalu tekan <strong>Cek Jawaban</strong>.</span>
+                <span class="hidden sm:inline font-mono text-[11px] bg-white/70 px-2.5 py-1 rounded-lg border border-emerald-200">Enter = Cek Jawaban</span>
+            </div>
+
+            <!-- Kotak Umpan Balik Status (Benar / Masih Salah) -->
+            <div id="game-feedback" class="hidden mt-4 p-4 rounded-2xl text-xs sm:text-sm font-semibold border">
+                <!-- Diisi dinamis oleh JS -->
+            </div>
+
+            <!-- Tombol Aksi di Luar/Bawah Papan Game -->
+            <div class="mt-6 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <button type="button" onclick="clearCurrentSlots()"
+                    class="w-full sm:w-auto px-5 py-3 rounded-2xl bg-white hover:bg-emerald-50 text-emerald-900 border border-emerald-300 font-bold text-xs sm:text-sm transition">
+                    ⌫ Bersihkan Kotak
+                </button>
+
+                <div class="w-full sm:w-auto flex flex-col sm:flex-row gap-3">
+                    <button type="button" id="btn-check-slots" onclick="verifySlots()"
+                        class="w-full sm:w-auto px-7 py-3.5 rounded-2xl btn-3d-green text-white font-extrabold text-sm transition flex items-center justify-center gap-2">
+                        <span>✓</span> Cek Jawaban
+                    </button>
+
+                    <button type="button" id="btn-next-q" onclick="goNextQuestion()" disabled
+                        class="w-full sm:w-auto px-7 py-3.5 rounded-2xl btn-3d-indigo text-white font-extrabold text-sm transition disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2">
+                        <span id="btn-next-label">Soal Berikutnya</span>
+                        <span>→</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- KARTU SELESAI PERMAINAN                                   -->
+        <!-- ========================================================= -->
+        <section id="finish-card" class="hidden bg-white rounded-3xl shadow-md border border-emerald-200 p-7 sm:p-10 text-center space-y-5">
+            <div class="text-5xl">🎉</div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900">Hebat! Semua Soal Selesai!</h2>
+            <p id="finish-summary" class="text-sm sm:text-base text-slate-600 max-w-md mx-auto">
+                Kamu telah menyelesaikan seluruh soal pembagian porogapit dengan benar.
+            </p>
+            <div class="flex justify-center gap-4 pt-1">
+                <div class="px-5 py-3 rounded-2xl bg-emerald-50 border border-emerald-200">
+                    <div class="text-[11px] font-bold text-emerald-700 uppercase">Total Soal</div>
+                    <div id="summary-total" class="text-2xl font-extrabold text-emerald-900 font-mono">10</div>
+                </div>
+                <div class="px-5 py-3 rounded-2xl bg-amber-50 border border-amber-200">
+                    <div class="text-[11px] font-bold text-amber-700 uppercase">Streak Terbaik</div>
+                    <div id="summary-best-streak" class="text-2xl font-extrabold text-amber-900 font-mono">0</div>
+                </div>
+            </div>
+            <div class="pt-2">
+                <button type="button" onclick="startNewGame()"
+                    class="px-7 py-3.5 rounded-2xl btn-3d-green text-white font-extrabold text-sm transition">
+                    🎲 Main Lagi (Soal Acak Baru)
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        /**
+         * GENERATOR SOAL & STRUKTUR KOTAK POROGAPIT
+         * Menghasilkan soal pembagian bersusun habis dibagi (sisa 0) dengan pembagi 1 digit (2..9)
+         * dan bilangan yang dibagi 2 atau 3 digit, sesuai mode:
+         * - 'no-zero'   : hasil bagi tidak mengandung digit '0' (misal 57 ÷ 3 = 19, 216 ÷ 6 = 36, 688 ÷ 4 = 172)
+         * - 'with-zero' : hasil bagi mengandung digit '0' di tengah atau akhir (misal 60 ÷ 2 = 30, 624 ÷ 6 = 104, 790 ÷ 5 = 158)
+         * - 'mix'       : gabungan acak antara hasil tanpa 0 dan dengan 0
+         */
+        let gameState = {
+            mode: 'no-zero',
+            count: 10,
+            questions: [],
+            currentIdx: 0,
+            currentSolved: false,
+            solvedCount: 0,
+            streak: 0,
+            bestStreak: 0
+        };
+
+        function randInt(min, max) {
+            return Math.floor(Math.random() * (max - min + 1)) + min;
+        }
+
+        function generateSingleProblem(mode) {
+            for (let attempt = 0; attempt < 400; attempt++) {
+                const divisor = randInt(2, 9);
+                const quotient = randInt(12, 240);
+                const dividend = divisor * quotient;
+
+                if (dividend < 20 || dividend > 999) continue;
+
+                const qStr = String(quotient);
+                const hasZeroInQuotient = qStr.includes('0');
+
+                if (mode === 'no-zero' && hasZeroInQuotient) continue;
+                if (mode === 'with-zero' && !hasZeroInQuotient) continue;
+
+                return buildPorogapitPuzzle(dividend, divisor, hasZeroInQuotient);
+            }
+
+            // Fallback aman jika iterasi acak sangat ketat
+            return mode === 'with-zero'
+                ? buildPorogapitPuzzle(624, 6, true)
+                : buildPorogapitPuzzle(216, 6, false);
+        }
+
+        /**
+         * Membangun struktur grid kotak-kotak porogapit yang presisi per kolom:
+         * - `quotientSlots`: kotak hasil di atas atap (1 kotak per digit bilangan yang dibagi)
+         * - `workRows`: baris-baris isian di bawah atap:
+         *    * 'sub'  : hasil kali (qDigit * divisor), rata kanan di kolom `endCol`
+         *    * 'drop' : angka sisa + digit yang turun, rata kanan di kolom `endCol`
+         * - `finalZeroSlot`: kotak sisa akhir `0` di baris paling bawah
+         */
+        function buildPorogapitPuzzle(dividend, divisor, hasZeroInQuotient) {
+            const digits = String(dividend).split('').map(Number);
+            const n = digits.length;
+
+            const quotientSlots = Array(n).fill(null); // { col, expected }
+            const workRows = [];
+
+            let currentVal = 0;
+            let started = false;
+
+            for (let i = 0; i < n; i++) {
+                const d = digits[i];
+
+                if (!started) {
+                    currentVal = currentVal * 10 + d;
+                    if (currentVal < divisor && i < n - 1) {
+                        continue;
+                    }
+                    started = true;
+                } else {
+                    currentVal = currentVal * 10 + d;
+                    // Kotak baris turun (memuat angka sisa sebelumnya + digit d yang baru turun)
+                    workRows.push({
+                        type: 'drop',
+                        endCol: i,
+                        text: String(currentVal),
+                        boxes: String(currentVal).split('').map((ch, idx) => ({
+                            id: `r${workRows.length}-c${i - String(currentVal).length + 1 + idx}`,
+                            expected: ch
+                        }))
+                    });
+                }
+
+                const qDigit = Math.floor(currentVal / divisor);
+                const product = qDigit * divisor;
+                const remainder = currentVal - product;
+
+                quotientSlots[i] = {
+                    id: `q-${i}`,
+                    col: i,
+                    expected: String(qDigit)
+                };
+
+                // Jika qDigit === 0 dan masih ada digit berikutnya, siswa cukup menulis 0 di atas lalu lanjut turun
+                if (qDigit === 0 && i < n - 1) {
+                    continue;
+                }
+
+                const prodStr = String(product);
+                workRows.push({
+                    type: 'sub',
+                    endCol: i,
+                    text: prodStr,
+                    boxes: prodStr.split('').map((ch, idx) => ({
+                        id: `r${workRows.length}-s${i - prodStr.length + 1 + idx}`,
+                        expected: ch
+                    }))
+                });
+
+                currentVal = remainder;
+            }
+
+            const finalZeroSlot = {
+                id: 'final-rem-0',
+                endCol: n - 1,
+                expected: '0'
+            };
+
+            return {
+                dividend,
+                divisor,
+                quotient: Math.floor(dividend / divisor),
+                hasZeroInQuotient,
+                digits,
+                quotientSlots,
+                workRows,
+                finalZeroSlot
+            };
+        }
+
+        function generateQuestionSet(mode, count) {
+            const list = [];
+            const seen = new Set();
+
+            for (let i = 0; i < count; i++) {
+                let effectiveMode = mode;
+                if (mode === 'mix') {
+                    effectiveMode = (i % 2 === 0) ? 'no-zero' : 'with-zero';
+                }
+
+                let prob = generateSingleProblem(effectiveMode);
+                let guard = 0;
+                while (seen.has(`${prob.dividend}/${prob.divisor}`) && guard < 30) {
+                    prob = generateSingleProblem(effectiveMode);
+                    guard++;
+                }
+                seen.add(`${prob.dividend}/${prob.divisor}`);
+                list.push(prob);
+            }
+
+            // Acak urutan soal agar posisi tanpa 0 / dengan 0 tidak berpola
+            for (let i = list.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [list[i], list[j]] = [list[j], list[i]];
+            }
+            return list;
+        }
+
+        // =========================================================
+        // RENDER PAPAN POROGAPIT DENGAN KOTAK-KOTAK ISIAN
+        // =========================================================
+        function renderGameScreen() {
+            const total = gameState.questions.length;
+            if (gameState.currentIdx >= total) {
+                document.getElementById('active-game-card').classList.add('hidden');
+                document.getElementById('finish-card').classList.remove('hidden');
+                document.getElementById('summary-total').textContent = total;
+                document.getElementById('summary-best-streak').textContent = gameState.bestStreak;
+                return;
+            }
+
+            document.getElementById('active-game-card').classList.remove('hidden');
+            document.getElementById('finish-card').classList.add('hidden');
+
+            const q = gameState.questions[gameState.currentIdx];
+            const n = q.digits.length;
+
+            // Update HUD
+            document.getElementById('hud-progress').textContent = `${gameState.currentIdx + 1} / ${total}`;
+            document.getElementById('hud-streak').textContent = gameState.streak;
+            document.getElementById('hud-solved').textContent = gameState.solvedCount;
+
+            document.getElementById('q-badge').textContent = `Soal #${gameState.currentIdx + 1}`;
+            document.getElementById('q-expression').textContent = `${q.dividend} ÷ ${q.divisor} = ?`;
+
+            const zeroTag = document.getElementById('q-zero-tag');
+            if (q.hasZeroInQuotient) {
+                zeroTag.textContent = 'Hasil Mengandung Angka 0';
+                zeroTag.className = 'px-3.5 py-1 rounded-full bg-amber-500 text-slate-950 font-extrabold text-xs';
+            } else {
+                zeroTag.textContent = 'Hasil Tanpa Angka 0';
+                zeroTag.className = 'px-3.5 py-1 rounded-full bg-emerald-600 text-white font-bold text-xs';
+            }
+
+            // Helper membuat 1 baris sejajar kolom 0..n-1
+            const buildColumnRow = (renderCellFn, extraRowClass = '') => {
+                let cells = '';
+                for (let col = 0; col < n; col++) {
+                    cells += renderCellFn(col);
+                }
+                return `<div class="flex items-center justify-center gap-1.5 sm:gap-2 ${extraRowClass}">${cells}</div>`;
+            };
+
+            // 1. Baris Kotak Hasil di Atas Atap
+            const topBoxesRow = buildColumnRow((col) => {
+                const slot = q.quotientSlots[col];
+                if (!slot) {
+                    return `<div class="slot-box pointer-events-none opacity-0"></div>`;
+                }
+                return `<input type="text" inputmode="numeric" maxlength="1" id="${slot.id}" data-expected="${slot.expected}"
+                    class="slot-box slot-input" aria-label="Kotak hasil kolom ${col + 1}" />`;
+            }, 'mb-1.5');
+
+            // 2. Baris Pembagi | Atap Porogapit + Digit Bilangan yang Dibagi
+            const dividendCells = q.digits.map((d) =>
+                `<div class="slot-box bg-slate-50 border border-slate-200 text-slate-900">${d}</div>`
+            ).join('');
+
+            const middlePorogapitRow = `
+                <div class="flex items-center">
+                    <div class="pr-2.5 sm:pr-3 font-mono font-extrabold text-2xl sm:text-3xl text-slate-900">
+                        ${q.divisor}
+                    </div>
+                    <div class="poro-bracket pl-2.5 sm:pl-3 pt-1.5 pb-1 pr-1.5 flex items-center gap-1.5 sm:gap-2 bg-emerald-50/40">
+                        ${dividendCells}
+                    </div>
+                </div>
+            `;
+
+            // 3. Baris-baris Isian Langkah Porogapit di Bawah Atap
+            const workRowsHTML = q.workRows.map((row) => {
+                const startCol = row.endCol - row.boxes.length + 1;
+                const boxByCol = {};
+                row.boxes.forEach((b, idx) => {
+                    boxByCol[startCol + idx] = b;
+                });
+
+                const isSub = (row.type === 'sub');
+                const rowHTML = buildColumnRow((col) => {
+                    const b = boxByCol[col];
+                    if (!b) {
+                        return `<div class="slot-box pointer-events-none opacity-0"></div>`;
+                    }
+                    return `<input type="text" inputmode="numeric" maxlength="1" id="${b.id}" data-expected="${b.expected}"
+                        class="slot-box slot-input" aria-label="Kotak langkah" />`;
+                }, isSub ? 'poro-minus-line pb-1.5' : '');
+
+                return `
+                    <div class="relative flex items-center mt-2">
+                        ${rowHTML}
+                        ${isSub ? `<span class="ml-2 font-mono font-extrabold text-slate-400 text-lg">−</span>` : ''}
+                    </div>
+                `;
+            }).join('');
+
+            // 4. Baris Kotak Sisa Akhir (0)
+            const finalRowHTML = `
+                <div class="flex items-center mt-2">
+                    ${buildColumnRow((col) => {
+                        if (col === q.finalZeroSlot.endCol) {
+                            return `<input type="text" inputmode="numeric" maxlength="1" id="${q.finalZeroSlot.id}" data-expected="${q.finalZeroSlot.expected}"
+                                class="slot-box slot-input" aria-label="Kotak sisa akhir" />`;
+                        }
+                        return `<div class="slot-box pointer-events-none opacity-0"></div>`;
+                    })}
+                </div>
+            `;
+
+            document.getElementById('porogapit-slots-container').innerHTML = `
+                <div class="inline-flex flex-col items-start">
+                    <div class="flex items-center">
+                        <div class="pr-2.5 sm:pr-3 font-mono font-extrabold text-2xl sm:text-3xl text-transparent select-none">${q.divisor}</div>
+                        <div class="pl-2.5 sm:pl-3 pr-1.5">${topBoxesRow}</div>
+                    </div>
+                    ${middlePorogapitRow}
+                    <div class="flex items-start">
+                        <div class="pr-2.5 sm:pr-3 font-mono font-extrabold text-2xl sm:text-3xl text-transparent select-none">${q.divisor}</div>
+                        <div class="pl-2.5 sm:pl-3 border-l-[3.5px] border-transparent flex flex-col">
+                            ${workRowsHTML}
+                            ${finalRowHTML}
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // Reset feedback & tombol lanjut
+            gameState.currentSolved = false;
+            const fb = document.getElementById('game-feedback');
+            fb.classList.add('hidden');
+            fb.className = 'hidden mt-4 p-4 rounded-2xl text-xs sm:text-sm font-semibold border';
+
+            document.getElementById('btn-next-q').disabled = true;
+            document.getElementById('btn-next-label').textContent =
+                (gameState.currentIdx === total - 1) ? 'Selesai Game' : 'Soal Berikutnya';
+
+            wireSlotAutoAdvance();
+        }
+
+        // Memudahkan perpindahan fokus otomatis antar kotak saat mengetik 1 digit
+        function wireSlotAutoAdvance() {
+            const inputs = Array.from(document.querySelectorAll('#porogapit-slots-container input.slot-box'));
+            inputs.forEach((inp, idx) => {
+                inp.addEventListener('input', () => {
+                    inp.value = inp.value.replace(/[^0-9]/g, '').slice(0, 1);
+                    inp.classList.remove('slot-wrong', 'slot-correct');
+                    if (inp.value !== '' && idx < inputs.length - 1) {
+                        inputs[idx + 1].focus();
+                    }
+                });
+                inp.addEventListener('keydown', (e) => {
+                    if (e.key === 'Backspace' && inp.value === '' && idx > 0) {
+                        inputs[idx - 1].focus();
+                    } else if (e.key === 'Enter') {
+                        e.preventDefault();
+                        if (!gameState.currentSolved) {
+                            verifySlots();
+                        } else {
+                            goNextQuestion();
+                        }
+                    }
+                });
+            });
+            if (inputs.length > 0) {
+                inputs[0].focus();
+            }
+        }
+
+        function getAllSlotInputs() {
+            return Array.from(document.querySelectorAll('#porogapit-slots-container input.slot-box'));
+        }
+
+        function clearCurrentSlots() {
+            if (gameState.currentSolved) return;
+            const inputs = getAllSlotInputs();
+            inputs.forEach((inp) => {
+                inp.value = '';
+                inp.classList.remove('slot-wrong', 'slot-correct');
+            });
+            document.getElementById('game-feedback').classList.add('hidden');
+            if (inputs.length > 0) inputs[0].focus();
+        }
+
+        // Memeriksa seluruh kotak; jika ada yang salah, tetap di soal ini & jangan buka tombol lanjut
+        function verifySlots() {
+            const inputs = getAllSlotInputs();
+            const fb = document.getElementById('game-feedback');
+
+            const hasEmpty = inputs.some((inp) => inp.value.trim() === '');
+            if (hasEmpty) {
+                fb.classList.remove('hidden');
+                fb.className = 'mt-4 p-4 rounded-2xl text-xs sm:text-sm font-bold border bg-amber-50 border-amber-300 text-amber-950';
+                fb.textContent = '⚠️ Lengkapi semua kotak terlebih dahulu sebelum mengecek jawaban!';
+                return;
+            }
+
+            let wrongCount = 0;
+            inputs.forEach((inp) => {
+                const expected = inp.getAttribute('data-expected');
+                const actual = inp.value.trim();
+                inp.classList.remove('slot-correct', 'slot-wrong');
+                if (actual === expected) {
+                    inp.classList.add('slot-correct');
+                } else {
+                    inp.classList.add('slot-wrong');
+                    wrongCount++;
+                }
+            });
+
+            fb.classList.remove('hidden');
+            if (wrongCount === 0) {
+                inputs.forEach((inp) => { inp.disabled = true; });
+                if (!gameState.currentSolved) {
+                    gameState.currentSolved = true;
+                    gameState.solvedCount++;
+                    gameState.streak++;
+                    if (gameState.streak > gameState.bestStreak) {
+                        gameState.bestStreak = gameState.streak;
+                    }
+                }
+                document.getElementById('hud-streak').textContent = gameState.streak;
+                document.getElementById('hud-solved').textContent = gameState.solvedCount;
+                document.getElementById('btn-next-q').disabled = false;
+
+                fb.className = 'mt-4 p-4 rounded-2xl text-xs sm:text-sm font-bold border bg-emerald-50 border-emerald-300 text-emerald-900';
+                fb.textContent = '✅ Keren! Semua kotak porogapit sudah benar. Klik "Soal Berikutnya" untuk lanjut!';
+            } else {
+                // Jika masih salah: jangan aktifkan tombol lanjut, beri tahu jumlah kotak yang perlu diperbaiki
+                gameState.streak = 0;
+                document.getElementById('hud-streak').textContent = gameState.streak;
+                document.getElementById('btn-next-q').disabled = true;
+
+                fb.className = 'mt-4 p-4 rounded-2xl text-xs sm:text-sm font-bold border bg-rose-50 border-rose-300 text-rose-900';
+                fb.textContent = `❌ Masih ada ${wrongCount} kotak berwarna merah yang belum tepat. Perbaiki isiannya dan klik "Cek Jawaban" lagi sebelum melanjutkan!`;
+            }
+        }
+
+        function goNextQuestion() {
+            if (!gameState.currentSolved) return;
+            gameState.currentIdx++;
+            renderGameScreen();
+        }
+
+        function selectMode(mode) {
+            gameState.mode = mode;
+            document.querySelectorAll('.mode-btn').forEach((btn) => {
+                btn.className = 'mode-btn py-2 px-2 rounded-xl text-xs font-extrabold transition text-slate-600 hover:text-slate-900';
+            });
+            const active = document.getElementById(`mode-btn-${mode}`);
+            if (active) {
+                active.className = 'mode-btn py-2 px-2 rounded-xl text-xs font-extrabold transition bg-white text-emerald-700 shadow-2xs';
+            }
+            startNewGame();
+        }
+
+        function startNewGame() {
+            const countVal = parseInt(document.getElementById('select-count').value, 10) || 10;
+            gameState.count = countVal;
+            gameState.questions = generateQuestionSet(gameState.mode, countVal);
+            gameState.currentIdx = 0;
+            gameState.currentSolved = false;
+            gameState.solvedCount = 0;
+            gameState.streak = 0;
+            renderGameScreen();
+        }
+
+        window.onload = function() {
+            startNewGame();
+        };
+    </script>
+</body>
+</html>
